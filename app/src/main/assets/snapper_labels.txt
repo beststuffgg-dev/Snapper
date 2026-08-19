@@ -1,0 +1,40 @@
+cup
+bicycle
+tree
+flower
+car
+chair
+book
+shoe
+sunglasses
+umbrella
+house
+dog
+cat
+apple
+backpack
+watch
+lamp
+potted plant
+window
+door
+headphones
+mobile phone
+laptop
+keyboard
+pen
+pencil
+guitar
+ball
+traffic light
+sofa
+bed
+plate
+fork
+hat
+glasses
+suitcase
+toy
+boot
+scooter
+bus
