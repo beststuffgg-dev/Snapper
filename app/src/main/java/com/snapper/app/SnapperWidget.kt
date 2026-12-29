@@ -1,8 +1,9 @@
 package com.snapper.app
 
 import android.content.Context
-import android.graphics.drawable.Icon
 import android.net.Uri
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -32,24 +33,26 @@ import androidx.glance.unit.ColorProvider
 class SnapperWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            val prefs = context.getSharedPreferences("snapper_widget", Context.MODE_PRIVATE)
-            val completed = prefs.getBoolean("completed", false) && prefs.getString("date", "") == todayKey()
-            val task = prefs.getString("task", taskForToday().title) ?: taskForToday().title
-            val subtitle = prefs.getString("subtitle", taskForToday().subtitle) ?: taskForToday().subtitle
-            val uri = prefs.getString("uri", null)?.let { Uri.parse(it) }
+            val prefs = widgetPrefs(context)
+            val completed = prefs.getString("date", "") == todayKey()
+            val today = taskForToday()
+            val task = if (completed) prefs.getString("task", null) ?: today.title else today.title
+            val uri = if (completed) prefs.getString("uri", null) else null
+            // Decoded here because the launcher process cannot read our content URI.
+            val photo = remember(uri) { uri?.let { loadBitmap(context, Uri.parse(it), 480) } }
             Column(
                 modifier = GlanceModifier.fillMaxSize()
-                    .background(ColorProvider(android.graphics.Color.WHITE)).padding(16.dp),
+                    .background(ColorProvider(Color.White)).padding(16.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 Text(
                     "SNAPPER",
-                    style = TextStyle(fontWeight = FontWeight.Bold, color = ColorProvider(android.graphics.Color.rgb(63, 81, 181)))
+                    style = TextStyle(fontWeight = FontWeight.Bold, color = ColorProvider(Color(0xFF3F51B5)))
                 )
                 Spacer(GlanceModifier.height(6.dp))
-                if (completed && uri != null) {
+                if (photo != null) {
                     Image(
-                        ImageProvider(Icon.createWithContentUri(uri)),
+                        ImageProvider(photo),
                         contentDescription = "Today's finished photo",
                         modifier = GlanceModifier.fillMaxWidth().height(100.dp)
                     )
@@ -60,7 +63,7 @@ class SnapperWidget : GlanceAppWidget() {
                     Text("Today's challenge", style = TextStyle(fontWeight = FontWeight.Bold))
                     Spacer(GlanceModifier.height(3.dp))
                     Text(task)
-                    Text(subtitle)
+                    Text(today.subtitle)
                 }
             }
         }

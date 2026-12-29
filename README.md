@@ -4,10 +4,10 @@ A Material 3 Android photography habit app. Snapper gives one daily photo challe
 
 ## Included
 
-- 56 daily challenges: 40 object classes + color challenges.
+- 61 daily challenges: 40 object classes + 21 everyday colors.
 - Color scoring using on-device HSV pixel analysis.
 - Bundled on-device object model: MobileNet v1 (ImageNet, quantized TFLite) mapped to the 40 Snapper classes, with a Google ML Kit image-labeling model as a parallel scorer. The higher confidence of the two is used.
-- Today-only gallery selection.
+- Today-only gallery selection (asks for photo access).
 - In-app live camera (CameraX): full-screen preview, capture, and front/back lens switch.
 - Material 3 editor with monochrome/vivid/soft controls, square crop and precise blur-line UI.
 - History and scores.
@@ -24,9 +24,9 @@ raw 0–255 RGB bytes (the model's input quantization normalizes them internally
 
 Object scoring works in two ways and takes the higher result:
 
-1. **Bundled ImageNet model** — `MainActivity.kt` maps distinctive ImageNet classes to the 40
+1. **Bundled ImageNet model** — `ObjectClassifier.kt` maps distinctive ImageNet classes to the 40
    Snapper classes (e.g. *acoustic/electric guitar → guitar*, *school bus/minibus/trolleybus → bus*,
-   *laptop/notebook → laptop*) via `IMAGENET_TERMS`, and sums the probability mass of all matching
+   *laptop/notebook → laptop*) via `imageNetTerms`, and sums the probability mass of all matching
    classes. This gives fine-grained coverage for objects ImageNet knows well.
 2. **ML Kit image labeling** — Google's on-device labeler covers broad everyday categories ImageNet
    does not name cleanly (tree, flower, dog, cat, door, window, headphones, fork, suitcase).
@@ -35,7 +35,7 @@ Object scoring works in two ways and takes the higher result:
 To replace the ImageNet model with one that outputs exactly the 40 Snapper classes, put labeled
 photos under `dataset/<class>/`, run `tools/train_snapper_model.py`, and drop the exported
 `[1,224,224,3] → [1,40]` TFLite model in as `snapper_objects.tflite`. You would then adjust the
-adapter in `MainActivity.kt` to read the model's own 40-class output directly instead of mapping.
+adapter in `ObjectClassifier.kt` to read the model's own 40-class output directly instead of mapping.
 
 ## Build
 
@@ -43,14 +43,17 @@ Open the project in Android Studio and run the `app` configuration, or build fro
 
 ```bash
 ./gradlew assembleDebug
+./gradlew testDebugUnitTest   # logic tests (Robolectric)
 ```
 
 Because the app bundles MapLibre Native, TensorFlow Lite, ML Kit and CameraX, the debug build is split per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) to keep each APK near/under the 100 MB single-file limit. The generated APKs land in `app/build/outputs/apk/debug/`.
 
-A prebuilt `arm64-v8a` debug APK (installable on most physical devices, ~98 MB) is committed at `dist/snapper-arm64-v8a-debug.apk`. It is the primary artifact; the `x86_64` emulator split is slightly over 100 MB, so it is not committed — build it locally if you need it.
+A prebuilt `arm64-v8a` debug APK (installable on most physical devices, ~99 MB) is committed at `dist/snapper-arm64-v8a-debug.apk`. It is the primary artifact; the `x86_64` emulator split is slightly over 100 MB, so it is not committed — build it locally if you need it.
 
-### Unlimited color challenges
-Color challenges are now generated from arbitrary RGB/HSV targets rather than a fixed color-name list. Each generated task has an exact target swatch, a human-readable description such as “muted teal” or “vivid violet”, and is scored by continuous color distance against the original photo. This means Snapper can challenge users with essentially any distinguishable color.
+### Color challenges
+Targets are a curated list of colors you can actually find (tomato red, denim blue, sand beige, ...), each with a hint
+about where to look; see `REAL_COLORS` in `DailyTask.kt`. A photo scores by how much of the frame is close to the target
+in CIELAB space, with lightness weighted less so shade and lighting matter less than hue.
 
 ## Map + themes
 - MapLibre Native provides the Map section and offline world-region download.

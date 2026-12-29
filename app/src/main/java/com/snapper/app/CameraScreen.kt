@@ -1,12 +1,8 @@
 package com.snapper.app
 
 import android.Manifest
-import android.content.ContentValues
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -16,23 +12,18 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,9 +31,8 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -61,21 +54,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  * lens-switch button, requests the CAMERA permission on entry, and writes captured full-resolution
  * photos to the shared gallery (Pictures/Snapper), handing the saved content URI back to the editor.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CameraCapture(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
+internal fun CameraScreen(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        hasPermission = it
-    }
-    LaunchedEffect(Unit) { if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    val camera = rememberPermission(Manifest.permission.CAMERA)
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var capturing by remember { mutableStateOf(false) }
@@ -88,60 +71,50 @@ fun CameraCapture(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }
 
-    // (Re)bind the camera whenever permission is granted or the lens is switched.
-    LaunchedEffect(hasPermission, lensFacing) {
-        if (!hasPermission) return@LaunchedEffect
-        val future = ProcessCameraProvider.getInstance(context)
-        future.addListener({
-            runCatching {
-                val provider = future.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
-                provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
-            }.onFailure { error = "Camera unavailable: ${it.message}" }
-        }, ContextCompat.getMainExecutor(context))
+    // Bound only while this screen is shown, so the camera (and its indicator) turns off on leaving.
+    DisposableEffect(camera.granted, lensFacing) {
+        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+        var provider: ProcessCameraProvider? = null
+        var disposed = false
+        if (camera.granted) {
+            val future = ProcessCameraProvider.getInstance(context)
+            future.addListener({
+                if (disposed) return@addListener
+                runCatching {
+                    error = null
+                    val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                    provider = future.get().also { it.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture) }
+                }.onFailure { error = "Camera unavailable. Close other camera apps or switch lens." }
+            }, ContextCompat.getMainExecutor(context))
+        }
+        onDispose {
+            disposed = true
+            provider?.unbind(preview, imageCapture)
+        }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Camera") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
-            )
-        }
-    ) { padding ->
+    Scaffold(topBar = { BackTopBar("Camera", onBack) }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize().background(Color.Black)) {
-            if (hasPermission) {
+            if (camera.granted) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             } else {
-                Column(
-                    Modifier.fillMaxSize().padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "Snapper needs camera access to take today's photo.",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                        Text("Grant camera access")
-                    }
-                }
+                PermissionPrompt(
+                    "Snapper needs camera access to take today's photo.", "Grant camera access",
+                    camera, Modifier.fillMaxSize(), Color.White
+                )
             }
 
             error?.let {
                 Text(
                     it,
                     color = Color.White,
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
 
-            if (hasPermission) {
+            if (camera.granted) {
                 Row(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 36.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -190,13 +163,8 @@ private fun capturePhoto(
     onSaved: (Uri) -> Unit,
     onError: (String) -> Unit
 ) {
-    val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, "snapper_${System.currentTimeMillis()}.jpg")
-        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Snapper")
-    }
     val outputOptions = ImageCapture.OutputFileOptions.Builder(
-        context.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+        context.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, newPhotoValues()
     ).build()
     imageCapture.takePicture(
         outputOptions,
