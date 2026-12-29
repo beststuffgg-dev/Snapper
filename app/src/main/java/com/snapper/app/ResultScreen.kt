@@ -29,7 +29,7 @@ import coil.compose.AsyncImage
 
 /** A photo's score and the reasons for it. */
 @Composable
-internal fun ResultScreen(entry: PhotoEntry, onBack: () -> Unit) {
+internal fun ResultScreen(entry: PhotoEntry, onBack: () -> Unit, reward: @Composable () -> Unit = {}) {
     Scaffold(topBar = { BackTopBar("Your score", onBack) }) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
             // Side by side in wide windows, so the score isn't pushed below the photo.
@@ -41,7 +41,7 @@ internal fun ResultScreen(entry: PhotoEntry, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     if (!wide) Photo(entry, Modifier.fillMaxWidth().height(280.dp))
-                    Breakdown(entry)
+                    Breakdown(entry, reward)
                 }
             }
         }
@@ -58,11 +58,12 @@ private fun Photo(entry: PhotoEntry, modifier: Modifier) =
     )
 
 @Composable
-private fun ColumnScope.Breakdown(entry: PhotoEntry) {
+private fun ColumnScope.Breakdown(entry: PhotoEntry, reward: @Composable () -> Unit) {
     Column {
         Text("${entry.score}/100", style = MaterialTheme.typography.displayMedium)
         Text(entry.task, style = MaterialTheme.typography.titleMedium)
     }
+    reward()
     if (entry.parts.isEmpty()) {
         Text("This photo was scored before breakdowns were added.")
     } else {

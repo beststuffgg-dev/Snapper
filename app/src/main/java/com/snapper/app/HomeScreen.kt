@@ -45,11 +45,14 @@ internal fun HomeScreen(
     task: DailyTask,
     entries: List<PhotoEntry>,
     onOpen: (Uri) -> Unit = {},
+    header: @Composable () -> Unit = {},
+    /** Sits under the challenge, so an offer never pushes the challenge off screen. */
+    notice: @Composable () -> Unit = {},
     onNavigate: (Screen) -> Unit
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Snapper", fontWeight = FontWeight.SemiBold) }, actions = {
+            TopAppBar(title = { Text("Snapper", fontFamily = WordmarkFont, color = MaterialTheme.colorScheme.primary) }, actions = {
                 IconButton(onClick = { onNavigate(Screen.FAVORITES) }) { Icon(Icons.Default.FavoriteBorder, "Favorites") }
                 IconButton(onClick = { onNavigate(Screen.MAP) }) { Icon(Icons.Default.Map, "Map") }
                 IconButton(onClick = { onNavigate(Screen.HISTORY) }) { Icon(Icons.Default.History, "Your photos") }
@@ -64,13 +67,15 @@ internal fun HomeScreen(
         }
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
-            // At least 60% of the space, so the challenge still leads on tall screens; more if the text needs it.
-            val cardHeight = maxHeight * 0.6f
+            // At least half of the space, so the challenge still leads on tall screens; more if the text needs it.
+            val cardHeight = maxHeight * 0.5f
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                header()
                 ChallengeCard(task, cardHeight)
+                notice()
                 Text("Recent", style = MaterialTheme.typography.titleMedium)
                 if (entries.isEmpty()) {
                     Text("Your last two photos will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)

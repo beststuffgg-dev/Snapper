@@ -6,6 +6,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+
+/** Shrikhand, a 1970s display face (SIL OFL, see assets/licenses). Only for the app's name. */
+internal val WordmarkFont = FontFamily(Font(R.font.shrikhand))
 
 /** The brand color. Every other color here is a shade of its hue. */
 internal val Brand = Color(0xFFCBAEFE)
@@ -22,6 +27,8 @@ internal val LightColors = lightColorScheme(
     secondaryContainer = Color(0xFFE8D9FE),
     onSecondaryContainer = Color(0xFF291C46),
     tertiary = Deep,
+    tertiaryContainer = Color(0xFFE8D9FE),
+    onTertiaryContainer = Color(0xFF291C46),
     background = Color(0xFFFCFAFF),
     onBackground = Color(0xFF201C25),
     surface = Color(0xFFFCFAFF),
@@ -47,6 +54,8 @@ internal val DarkColors = darkColorScheme(
     secondaryContainer = Color(0xFF504367),
     onSecondaryContainer = Color(0xFFEBE1FB),
     tertiary = Brand,
+    tertiaryContainer = Color(0xFF504367),
+    onTertiaryContainer = Color(0xFFEBE1FB),
     background = Color(0xFF17141C),
     onBackground = Color(0xFFE7E4ED),
     surface = Color(0xFF17141C),

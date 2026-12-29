@@ -27,7 +27,7 @@ class WideLayoutTest {
             Uri.parse("content://p/1"), "Find a cup", 40, "2026-12-29",
             parts = listOf(ScorePart("Found it", 40, 70, "Reason.")), tip = "Tip."
         )
-        rule.setContent { ResultScreen(entry) {} }
+        rule.setContent { ResultScreen(entry, onBack = {}) }
         rule.onNodeWithText("40/100").assertIsDisplayed()
         rule.onNodeWithText("Found it", substring = true).assertIsDisplayed()
     }

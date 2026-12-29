@@ -26,7 +26,7 @@ internal data class PhotoEntry(
     val tip: String = ""
 )
 
-private fun prefs(context: Context) = context.getSharedPreferences("snapper", Context.MODE_PRIVATE)
+internal fun prefs(context: Context) = context.getSharedPreferences("snapper", Context.MODE_PRIVATE)
 
 /** History, newest first. */
 internal fun loadHistory(context: Context): List<PhotoEntry> {

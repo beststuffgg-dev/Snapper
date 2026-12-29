@@ -11,6 +11,8 @@ A Material 3 Android photography habit app. Snapper gives one daily photo challe
 - In-app live camera (CameraX): full-screen preview, a zoom button for each lens the phone exposes plus 2x of each, pinch to zoom, and front/back switch.
 - Photo editor: nine filters; brightness, contrast, saturation, warmth, vignette and auto enhance; crop shapes, rotate, mirror, straighten, zoom and pan; blur brush.
 - A score breakdown for every photo, with a tip, and history of past scores.
+- A local profile with streaks, XP and levels.
+- Daily reminders, with a last call when a streak is about to end.
 - Glance home-screen widget: today's challenge, or the completed final photo + score.
 - `tools/train_snapper_model.py` for training/exporting a custom 40-class Snapper model.
 
@@ -64,6 +66,16 @@ Focus and lighting count in full only once the recognizer is at least 35% sure. 
 
 Color targets are a curated list of colors you can actually find (tomato red, denim blue, sand beige, ...), each with a hint about where to look; see `REAL_COLORS` in `DailyTask.kt`. Matching is done in CIELAB space, with lightness weighted less so shade and lighting matter less than hue.
 
+## Streaks, XP and levels
+
+Each day you play earns your best photo's score as XP, plus 5 XP for every day of the current streak (up to 50). Level 1 takes 100 XP, and each level after takes 50 more than the last. A streak ends once a whole day is missed; XP is never taken away.
+
+The profile (`Profile.kt`) stores a random ID, a name and the best score of each day. Streak, XP and level are worked out from those, so there are no running totals to drift. Nothing is sent anywhere; the ID and daily scores are what an online account could upload later.
+
+## Reminders
+
+Off until you turn them on. One nudge a day at a time you pick (6 PM by default), and a last call at 9:30 PM if a streak is at risk. After a week without a photo it says it is stopping and goes quiet until you play again. Alarms are inexact, so Android may deliver them a little late. See `Reminders.kt`.
+
 ## Map and appearance
 - MapLibre Native provides the Map section and offline world-region download.
 - Photo entries store latitude/longitude when available from EXIF or the device's last known location.
@@ -71,3 +83,4 @@ Color targets are a curated list of colors you can actually find (tomato red, de
 - The offline world map uses OpenFreeMap's Liberty style by default and downloads zoom 0-8. Actual storage varies by provider and zoom; the UI treats ~2 GB as the target budget rather than guaranteeing an exact size.
 - OpenStreetMap/OpenFreeMap attribution should remain visible in production.
 - Light and dark, following the phone's setting, both built on the brand color `#CBAEFE`; see `Theme.kt`.
+- The retro camera icon is original vector art (`res/drawable/ic_launcher_*.xml`). The wordmark is [Shrikhand](https://fonts.google.com/specimen/Shrikhand) by Jonny Pinhorn, SIL Open Font License (`assets/licenses/`).
