@@ -4,25 +4,38 @@ A Material 3 Android photography habit app. Snapper gives one daily photo challe
 
 ## Included
 
-- 56 daily challenges: 40 object classes + 16 color challenges.
+- 56 daily challenges: 40 object classes + color challenges.
 - Color scoring using on-device HSV pixel analysis.
-- Snapper-specific TFLite model adapter for exactly 40 object classes.
-- Safe ML Kit fallback until the custom model weights are trained.
+- Bundled on-device object model: MobileNet v1 (ImageNet, quantized TFLite) mapped to the 40 Snapper classes, with a Google ML Kit image-labeling model as a parallel scorer. The higher confidence of the two is used.
 - Today-only gallery selection.
-- Camera capture.
+- In-app live camera (CameraX): full-screen preview, capture, and front/back lens switch.
 - Material 3 editor with monochrome/vivid/soft controls, square crop and precise blur-line UI.
 - History and scores.
 - Glance home-screen widget: today's challenge, or the completed final photo + score.
-- `tools/train_snapper_model.py` for training/exporting the 40-class Snapper model.
+- `tools/train_snapper_model.py` for training/exporting a custom 40-class Snapper model.
 
-## Custom model
+## Object model
 
-The app expects a quantized or float TFLite classifier at:
-`app/src/main/assets/snapper_objects.tflite`
+The app ships a real, small on-device classifier at `app/src/main/assets/snapper_objects.tflite`
+— MobileNet v1 1.0 224 (quantized, ~4 MB), trained on ImageNet (1001 classes), with its label list
+at `app/src/main/assets/imagenet_labels.txt`. The input is a `[1,224,224,3]` **uint8** tensor fed
+raw 0–255 RGB bytes (the model's input quantization normalizes them internally); the output is a
+`[1,1001]` uint8 tensor dequantized by `1/256`.
 
-The model must accept `[1,224,224,3]` float RGB input and return `[1,40]` class probabilities in the order in `app/src/main/assets/snapper_labels.txt`.
+Object scoring works in two ways and takes the higher result:
 
-The repository cannot truthfully include *trained* Snapper weights without a labeled dataset. Put your labeled photos under `dataset/<class>/`, then run the training script and copy the exported model into the assets folder. The APK integration is already wired for it.
+1. **Bundled ImageNet model** — `MainActivity.kt` maps distinctive ImageNet classes to the 40
+   Snapper classes (e.g. *acoustic/electric guitar → guitar*, *school bus/minibus/trolleybus → bus*,
+   *laptop/notebook → laptop*) via `IMAGENET_TERMS`, and sums the probability mass of all matching
+   classes. This gives fine-grained coverage for objects ImageNet knows well.
+2. **ML Kit image labeling** — Google's on-device labeler covers broad everyday categories ImageNet
+   does not name cleanly (tree, flower, dog, cat, door, window, headphones, fork, suitcase).
+
+### Training your own 40-class model (optional)
+To replace the ImageNet model with one that outputs exactly the 40 Snapper classes, put labeled
+photos under `dataset/<class>/`, run `tools/train_snapper_model.py`, and drop the exported
+`[1,224,224,3] → [1,40]` TFLite model in as `snapper_objects.tflite`. You would then adjust the
+adapter in `MainActivity.kt` to read the model's own 40-class output directly instead of mapping.
 
 ## Build
 
@@ -32,9 +45,9 @@ Open the project in Android Studio and run the `app` configuration, or build fro
 ./gradlew assembleDebug
 ```
 
-Because the app bundles MapLibre Native, TensorFlow Lite and ML Kit, the debug build is split per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) so each APK stays under the 100 MB single-file limit. The generated APKs land in `app/build/outputs/apk/debug/`.
+Because the app bundles MapLibre Native, TensorFlow Lite, ML Kit and CameraX, the debug build is split per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) to keep each APK near/under the 100 MB single-file limit. The generated APKs land in `app/build/outputs/apk/debug/`.
 
-A prebuilt `arm64-v8a` debug APK (installable on most physical devices) is committed at `dist/snapper-arm64-v8a-debug.apk`.
+A prebuilt `arm64-v8a` debug APK (installable on most physical devices, ~98 MB) is committed at `dist/snapper-arm64-v8a-debug.apk`. It is the primary artifact; the `x86_64` emulator split is slightly over 100 MB, so it is not committed — build it locally if you need it.
 
 ### Unlimited color challenges
 Color challenges are now generated from arbitrary RGB/HSV targets rather than a fixed color-name list. Each generated task has an exact target swatch, a human-readable description such as “muted teal” or “vivid violet”, and is scored by continuous color distance against the original photo. This means Snapper can challenge users with essentially any distinguishable color.

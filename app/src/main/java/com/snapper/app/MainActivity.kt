@@ -18,8 +18,6 @@ import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.app.ActivityCompat
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -93,7 +92,7 @@ import org.json.JSONObject
 internal data class DailyTask(val title: String, val subtitle: String, val color: Color? = null, val label: String? = null, val colorName: String? = null, val targetArgb: Int? = null)
 private data class PhotoEntry(val uri: Uri, val task: String, val score: Int, val date: String, val latitude: Double? = null, val longitude: Double? = null, val favourite: Boolean = false)
 
-enum class Screen { HOME, PICKER, EDITOR, HISTORY, FAVOURITES, MAP, SETTINGS }
+enum class Screen { HOME, PICKER, CAMERA, EDITOR, HISTORY, FAVOURITES, MAP, SETTINGS }
 
 enum class SnapperTheme { GOOGLE, APPLE, FRUTIGER_AERO, CYBERPUNK, BRUTALIST, PAINTING, PAPER, BLUEPRINT }
 
@@ -121,7 +120,8 @@ class MainActivity : ComponentActivity() {
             AnimatedContent(screen, label = "screen") { s ->
                 when (s) {
                     Screen.HOME -> Home(task, entries, onTask = { screen = Screen.PICKER }, onHistory = { screen = Screen.HISTORY }, onFavourites = { screen = Screen.FAVOURITES }, onMap = { screen = Screen.MAP }, onSettings = { screen = Screen.SETTINGS })
-                    Screen.PICKER -> PhotoPicker(task, onBack = { screen = Screen.HOME }, onPicked = { selectedUri = it; screen = Screen.EDITOR })
+                    Screen.PICKER -> PhotoPicker(task, onBack = { screen = Screen.HOME }, onPicked = { selectedUri = it; screen = Screen.EDITOR }, onOpenCamera = { screen = Screen.CAMERA })
+                    Screen.CAMERA -> CameraCapture(onBack = { screen = Screen.PICKER }, onCaptured = { selectedUri = it; screen = Screen.EDITOR })
                     Screen.EDITOR -> Editor(selectedUri, task, onBack = { screen = Screen.PICKER }, onDone = { uri, score ->
                         val location = selectedUri?.let { photoLocation(context, it) } ?: currentLocation(context)
                         entries = listOf(PhotoEntry(uri, task.title, score, todayKey(), location?.first, location?.second)) + entries
@@ -177,10 +177,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun PhotoPicker(task: DailyTask, onBack: () -> Unit, onPicked: (Uri) -> Unit) {
+@Composable private fun PhotoPicker(task: DailyTask, onBack: () -> Unit, onPicked: (Uri) -> Unit, onOpenCamera: () -> Unit) {
     val context = LocalContext.current
     val today = remember { queryTodayPhotos(context) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Choose a photo") }, navigationIcon = { IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null)} }) }) { p ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Choose a photo") }, navigationIcon = { IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,null)} }) }) { p ->
         Column(Modifier.padding(p).padding(18.dp)) {
             Text(task.title, style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
             task.color?.let { target ->
@@ -193,8 +193,7 @@ class MainActivity : ComponentActivity() {
             Text("Only photos taken today are shown.", color=MaterialTheme.colorScheme.onSurfaceVariant, modifier=Modifier.padding(vertical=8.dp))
             LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) { items(today.chunked(3)) { row -> Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { row.forEach { uri -> AsyncImage(uri,null,Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).clickable{onPicked(uri)},contentScale=ContentScale.Crop) }; repeat(3-row.size){Spacer(Modifier.weight(1f).aspectRatio(1f))} } } }
             Spacer(Modifier.height(12.dp))
-            val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp -> if (bmp != null) { val uri=saveBitmap(context,bmp); onPicked(uri) } }
-            Button(onClick={launcher.launch(null)}, modifier=Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp)){Icon(Icons.Default.CameraAlt,null);Spacer(Modifier.width(8.dp));Text("Open camera")}
+            Button(onClick=onOpenCamera, modifier=Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp)){Icon(Icons.Default.CameraAlt,null);Spacer(Modifier.width(8.dp));Text("Open camera")}
         }
     }
 }
@@ -206,7 +205,7 @@ class MainActivity : ComponentActivity() {
     var cropSquare by remember { mutableStateOf(false) }
     var blurStart by remember { mutableStateOf<Offset?>(null) }
     var blurLines by remember { mutableStateOf<List<Pair<Offset,Offset>>>(emptyList()) }
-    Scaffold(topBar={TopAppBar(title={Text("Edit")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null)}},actions={TextButton(onClick={ if(uri!=null) {
+    Scaffold(topBar={TopAppBar(title={Text("Edit")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,null)}},actions={TextButton(onClick={ if(uri!=null) {
                             kotlinx.coroutines.MainScope().launch {
                                 val s = judgePhoto(context, uri, task) // always judge the original/cropped source before edits
                                 score = s
@@ -239,21 +238,21 @@ class MainActivity : ComponentActivity() {
 @Composable private fun FilterChip(text:String,selected:Boolean,onClick:()->Unit)=FilterChip(selected,onClick,label={Text(text)},shape=RoundedCornerShape(14.dp))
 
 @Composable private fun History(entries:List<PhotoEntry>,onBack:()->Unit,onToggleFavourite:(Uri)->Unit){
-    Scaffold(topBar={TopAppBar(title={Text("Your photos")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null)}})}){p->
+    Scaffold(topBar={TopAppBar(title={Text("Your photos")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,null)}})}){p->
         if(entries.isEmpty()) Box(Modifier.padding(p).fillMaxSize(),contentAlignment=Alignment.Center){Text("No photos yet.")}
         else LazyColumn(Modifier.padding(p).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){items(entries){e->Card(shape=RoundedCornerShape(20.dp)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){AsyncImage(e.uri,null,Modifier.size(90.dp).clip(RoundedCornerShape(14.dp)),contentScale=ContentScale.Crop);Column(Modifier.padding(12.dp).weight(1f)){Text(e.task,fontWeight=FontWeight.SemiBold);Text(e.date,color=MaterialTheme.colorScheme.onSurfaceVariant);Text("Score ${e.score}/100",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)};IconButton(onClick={onToggleFavourite(e.uri)}){Icon(if(e.favourite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,"Favourite")}}}}}
     }
 }
 
 @Composable private fun Favourites(entries:List<PhotoEntry>,onBack:()->Unit,onToggleFavourite:(Uri)->Unit){
-    Scaffold(topBar={TopAppBar(title={Text("Favourites")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null)}})}){p->
+    Scaffold(topBar={TopAppBar(title={Text("Favourites")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,null)}})}){p->
         if(entries.isEmpty()) Box(Modifier.padding(p).fillMaxSize(),contentAlignment=Alignment.Center){Text("Favourite photos will appear here.")}
         else LazyColumn(Modifier.padding(p).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){items(entries){e->Card(shape=RoundedCornerShape(22.dp)){Column{AsyncImage(e.uri,null,Modifier.fillMaxWidth().aspectRatio(1.2f),contentScale=ContentScale.Crop);Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(e.task,fontWeight=FontWeight.SemiBold);Text("${e.date} · ${e.score}/100",color=MaterialTheme.colorScheme.onSurfaceVariant)};IconButton(onClick={onToggleFavourite(e.uri)}){Icon(Icons.Default.Favorite,"Remove favourite")}}}}}}
     }
 }
 
 @Composable private fun Settings(theme:SnapperTheme,onTheme:(SnapperTheme)->Unit,onBack:()->Unit){
-    Scaffold(topBar={TopAppBar(title={Text("Themes")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null)}})}){p->
+    Scaffold(topBar={TopAppBar(title={Text("Themes")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,null)}})}){p->
         LazyColumn(Modifier.padding(p).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){items(SnapperTheme.values().toList()){t->Card(Modifier.fillMaxWidth().clickable{onTheme(t)},shape=RoundedCornerShape(22.dp)){Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)).background(themePreviewColor(t)));Spacer(Modifier.width(16.dp));Column(Modifier.weight(1f)){Text(themeName(t),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text(themeDescription(t),color=MaterialTheme.colorScheme.onSurfaceVariant)};if(t==theme)Icon(Icons.Default.Check,null,tint=MaterialTheme.colorScheme.primary)}}}}
     }
 }
@@ -268,7 +267,7 @@ private fun themePreviewColor(t:SnapperTheme)=when(t){SnapperTheme.GOOGLE->Color
     var downloading by remember{mutableStateOf(false)}
     val points=entries.mapNotNull{e->if(e.latitude!=null&&e.longitude!=null) LatLng(e.latitude,e.longitude) else null}
     LaunchedEffect(Unit){MapLibre.getInstance(context)}
-    Scaffold(topBar={TopAppBar(title={Text("Map")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null)}},actions={TextButton(onClick={downloadWorldMap(context){v->download=v}}){Text("Download")}})}){p->
+    Scaffold(topBar={TopAppBar(title={Text("Map")},navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,null)}},actions={TextButton(onClick={downloadWorldMap(context){v->download=v}}){Text("Download")}})}){p->
         Column(Modifier.padding(p).fillMaxSize()){
             Box(Modifier.fillMaxWidth().weight(1f)){AndroidView(factory={ctx->MapView(ctx).also{it.onCreate(null);it.getMapAsync{map->map.setStyle(Style.Builder().fromUri(MAP_STYLE_URL));mapReady=true;addHeatmap(map,points)}}},modifier=Modifier.fillMaxSize(),update={})
                 if(!mapReady)CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -541,42 +540,122 @@ private fun scoreColor(bitmap: Bitmap, targetArgb: Int): Int {
     return ((sum / count) * 100).toInt().coerceIn(0, 100)
 }
 
-/** Object recognition score: prefer the bundled Snapper TFLite model, fall back to ML Kit. */
+/**
+ * Object-recognition score for an object challenge, 0..100. Runs the bundled MobileNet v1 ImageNet
+ * classifier (assets/snapper_objects.tflite) and Google ML Kit's on-device labeler, then takes the
+ * higher confidence. The ImageNet model gives fine-grained coverage (guitar, laptop, keyboard,
+ * umbrella, bus, scooter, ...); ML Kit covers broad everyday categories (tree, flower, dog, cat,
+ * door, window, ...).
+ */
 private suspend fun scoreObject(context: Context, bitmap: Bitmap, label: String?): Int {
     if (label == null) return 0
-    runCatching { scoreWithTflite(context, bitmap, label) }.getOrNull()?.let { return it }
-    return scoreWithMlKit(bitmap, label)
+    val tflite = runCatching { scoreWithTflite(context, bitmap, label) }.getOrNull() ?: 0
+    val mlkit = runCatching { scoreWithMlKit(bitmap, label) }.getOrNull() ?: 0
+    return max(tflite, mlkit)
 }
 
 /**
- * Run the custom 40-class Snapper classifier if `snapper_objects.tflite` has been trained and
- * placed in assets. Returns null (so the caller can fall back to ML Kit) when the model is absent.
+ * ImageNet (1001-class) label keywords that count as each Snapper object class. An empty list means
+ * the bundled model offers nothing useful for that class, so scoring relies on ML Kit. Single-word
+ * terms match a whole word in the ImageNet label; multi-word terms match as a substring.
+ */
+private val IMAGENET_TERMS: Map<String, List<String>> = mapOf(
+    "cup" to listOf("cup", "mug"),
+    "bicycle" to listOf("bicycle", "bike"),
+    "tree" to listOf(),
+    "flower" to listOf("daisy"),
+    "car" to listOf("convertible", "jeep", "limousine", "cab", "sports car", "beach wagon"),
+    "chair" to listOf("chair", "throne"),
+    "book" to listOf("bookcase", "bookshop", "book jacket"),
+    "shoe" to listOf("clog", "loafer", "sandal", "running shoe"),
+    "sunglasses" to listOf("sunglass", "sunglasses"),
+    "umbrella" to listOf("umbrella"),
+    "house" to listOf(),
+    "dog" to listOf(),
+    "cat" to listOf(),
+    "apple" to listOf("granny smith"),
+    "backpack" to listOf("backpack", "knapsack"),
+    "watch" to listOf("watch", "stopwatch"),
+    "lamp" to listOf("lamp", "lampshade"),
+    "potted plant" to listOf("pot"),
+    "window" to listOf("window screen", "window shade"),
+    "door" to listOf("sliding door"),
+    "headphones" to listOf(),
+    "mobile phone" to listOf("cellular", "telephone"),
+    "laptop" to listOf("laptop", "notebook"),
+    "keyboard" to listOf("keyboard"),
+    "pen" to listOf("ballpoint", "fountain pen"),
+    "pencil" to listOf("pencil"),
+    "guitar" to listOf("guitar", "banjo"),
+    "ball" to listOf("ball", "basketball", "baseball"),
+    "traffic light" to listOf("traffic light"),
+    "sofa" to listOf("couch"),
+    "bed" to listOf("crib", "cradle", "four-poster"),
+    "plate" to listOf("plate"),
+    "fork" to listOf(),
+    "hat" to listOf("sombrero", "bonnet", "cowboy hat"),
+    "glasses" to listOf("sunglass", "sunglasses"),
+    "suitcase" to listOf(),
+    "toy" to listOf("teddy"),
+    "boot" to listOf("boot"),
+    "scooter" to listOf("moped", "motor scooter"),
+    "bus" to listOf("school bus", "minibus", "trolleybus")
+)
+
+private fun imagenetMatches(target: String, imagenetLabel: String): Boolean {
+    val terms = IMAGENET_TERMS[target] ?: return false
+    if (terms.isEmpty()) return false
+    val label = imagenetLabel.lowercase()
+    val words = label.split(Regex("[^a-z]+")).filterTo(HashSet()) { it.isNotEmpty() }
+    for (t in terms) {
+        if (t.any { it == ' ' || it == '-' }) { if (label.contains(t)) return true }
+        else if (t in words) return true
+    }
+    return false
+}
+
+private var imagenetLabelCache: List<String>? = null
+private fun loadImagenetLabels(context: Context): List<String> =
+    imagenetLabelCache ?: runCatching {
+        context.assets.open("imagenet_labels.txt").bufferedReader().use { it.readLines() }
+            .map { it.trim() }.filter { it.isNotEmpty() }
+    }.getOrDefault(emptyList()).also { imagenetLabelCache = it }
+
+/**
+ * Run the bundled MobileNet v1 (1001-class ImageNet, uint8 quantized) classifier and sum the
+ * probability mass of every ImageNet class mapped to [label]. Input is raw 0..255 RGB bytes (the
+ * model's input quantization normalizes them); output is uint8, dequantized by 1/256. Returns null
+ * when the model/labels are unavailable or nothing maps to [label], so the caller falls back to ML Kit.
  */
 private fun scoreWithTflite(context: Context, bitmap: Bitmap, label: String): Int? {
+    val terms = IMAGENET_TERMS[label]
+    if (terms == null || terms.isEmpty()) return null
+    val labels = loadImagenetLabels(context)
+    if (labels.isEmpty()) return null
     val modelBytes = runCatching { context.assets.open("snapper_objects.tflite").use { it.readBytes() } }.getOrNull()
         ?: return null
-    val labels = runCatching {
-        context.assets.open("snapper_labels.txt").bufferedReader().use { it.readLines() }
-            .map { it.trim() }.filter { it.isNotEmpty() }
-    }.getOrDefault(SNAPPER_OBJECT_LABELS)
-    val index = labels.indexOf(label)
-    if (index < 0) return null
     val modelBuffer = ByteBuffer.allocateDirect(modelBytes.size).order(ByteOrder.nativeOrder())
     modelBuffer.put(modelBytes); modelBuffer.rewind()
     Interpreter(modelBuffer).use { interpreter ->
         val scaled = Bitmap.createScaledBitmap(bitmap, 224, 224, true)
-        val input = ByteBuffer.allocateDirect(224 * 224 * 3 * 4).order(ByteOrder.nativeOrder())
+        val input = ByteBuffer.allocateDirect(224 * 224 * 3).order(ByteOrder.nativeOrder())
         val pixels = IntArray(224 * 224)
         scaled.getPixels(pixels, 0, 224, 0, 0, 224, 224)
         for (p in pixels) {
-            input.putFloat(((p shr 16) and 0xFF) / 255f)
-            input.putFloat(((p shr 8) and 0xFF) / 255f)
-            input.putFloat((p and 0xFF) / 255f)
+            input.put(((p shr 16) and 0xFF).toByte())
+            input.put(((p shr 8) and 0xFF).toByte())
+            input.put((p and 0xFF).toByte())
         }
         input.rewind()
-        val output = Array(1) { FloatArray(labels.size) }
+        val n = labels.size
+        val output = ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder())
         interpreter.run(input, output)
-        return (output[0][index] * 100f).toInt().coerceIn(0, 100)
+        var prob = 0f
+        for (i in 0 until n) {
+            val q = output.get(i).toInt() and 0xFF
+            if (q != 0 && imagenetMatches(label, labels[i])) prob += q * 0.00390625f
+        }
+        return (prob.coerceIn(0f, 1f) * 100f).toInt().coerceIn(0, 100)
     }
 }
 
