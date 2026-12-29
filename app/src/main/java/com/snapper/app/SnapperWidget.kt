@@ -3,7 +3,6 @@ package com.snapper.app
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -15,6 +14,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Spacer
@@ -25,7 +25,6 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 
 /**
  * Home-screen Glance widget. Shows today's challenge, or — once the day's photo is finished —
@@ -42,15 +41,21 @@ class SnapperWidget : GlanceAppWidget() {
             val uri = if (completed) prefs.getString("uri", null) else null
             // Decoded here because the launcher process cannot read our content URI.
             val photo = remember(uri) { uri?.let { loadBitmap(context, Uri.parse(it), 480) } }
+            val ink = ColorProvider(day = LightColors.onSurface, night = DarkColors.onSurface)
+            val plain = TextStyle(color = ink)
+            val bold = TextStyle(color = ink, fontWeight = FontWeight.Bold)
             Column(
                 modifier = GlanceModifier.fillMaxSize()
-                    .background(ColorProvider(Color.White)).padding(16.dp)
+                    .background(ColorProvider(day = LightColors.surface, night = DarkColors.surface)).padding(16.dp)
                     .clickable(actionStartActivity<MainActivity>()),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 Text(
                     "Snapper",
-                    style = TextStyle(fontWeight = FontWeight.Bold, color = ColorProvider(SnapperTheme.GOOGLE.primary))
+                    style = TextStyle(
+                        fontWeight = FontWeight.Bold,
+                        color = ColorProvider(day = LightColors.primary, night = DarkColors.primary)
+                    )
                 )
                 Spacer(GlanceModifier.height(6.dp))
                 if (photo != null) {
@@ -60,13 +65,13 @@ class SnapperWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.fillMaxWidth().height(100.dp)
                     )
                     Spacer(GlanceModifier.height(6.dp))
-                    Text("Done: $task", style = TextStyle(fontWeight = FontWeight.Bold))
-                    Text("Score ${prefs.getInt("score", 0)}/100")
+                    Text("Done: $task", style = bold)
+                    Text("Score ${prefs.getInt("score", 0)}/100", style = plain)
                 } else {
-                    Text("Today's challenge", style = TextStyle(fontWeight = FontWeight.Bold))
+                    Text("Today's challenge", style = bold)
                     Spacer(GlanceModifier.height(3.dp))
-                    Text(task)
-                    Text(today.subtitle)
+                    Text(task, style = plain)
+                    Text(today.subtitle, style = plain)
                 }
             }
         }

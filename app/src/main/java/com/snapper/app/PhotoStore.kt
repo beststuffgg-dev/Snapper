@@ -72,12 +72,6 @@ private fun loadLegacyHistory(context: Context): List<PhotoEntry> =
         )
     }.sortedByDescending { it.date }
 
-internal fun loadTheme(context: Context): SnapperTheme =
-    SnapperTheme.entries.firstOrNull { it.name == prefs(context).getString("theme", null) } ?: SnapperTheme.GOOGLE
-
-internal fun saveTheme(context: Context, theme: SnapperTheme) =
-    prefs(context).edit().putString("theme", theme.name).apply()
-
 internal fun widgetPrefs(context: Context) = context.getSharedPreferences("snapper_widget", Context.MODE_PRIVATE)
 
 internal fun saveWidgetState(context: Context, task: DailyTask, uri: Uri, score: Int) =

@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 }
 
 internal enum class Screen {
-    HOME, PICKER, CAMERA, EDITOR, HISTORY, FAVORITES, MAP, SETTINGS;
+    HOME, PICKER, CAMERA, EDITOR, HISTORY, FAVORITES, MAP;
 
     /** Where Back goes. */
     val parent: Screen get() = if (this == CAMERA || this == EDITOR) PICKER else HOME
@@ -52,7 +52,6 @@ private fun SnapperApp() {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var selectedUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var entries by remember { mutableStateOf(loadHistory(context)) }
-    var theme by remember { mutableStateOf(loadTheme(context)) }
     // Re-read the date on resume so the challenge rolls over if the app stayed open past midnight.
     var today by remember { mutableStateOf(LocalDate.now()) }
     LifecycleResumeEffect(Unit) {
@@ -73,7 +72,7 @@ private fun SnapperApp() {
 
     BackHandler(enabled = screen != Screen.HOME, onBack = back)
 
-    SnapperMaterialTheme(theme) {
+    SnapperMaterialTheme {
         Surface(Modifier.fillMaxSize()) {
             AnimatedContent(screen, label = "screen") { current ->
                 when (current) {
@@ -94,7 +93,6 @@ private fun SnapperApp() {
                     Screen.HISTORY -> HistoryScreen(entries, back, toggleFavorite)
                     Screen.FAVORITES -> FavoritesScreen(entries.filter { it.favorite }, back, toggleFavorite)
                     Screen.MAP -> MapScreen(entries, back)
-                    Screen.SETTINGS -> SettingsScreen(theme, onTheme = { theme = it; saveTheme(context, it) }, back)
                 }
             }
         }

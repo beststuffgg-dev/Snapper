@@ -55,10 +55,10 @@ Targets are a curated list of colors you can actually find (tomato red, denim bl
 about where to look; see `REAL_COLORS` in `DailyTask.kt`. A photo scores by how much of the frame is close to the target
 in CIELAB space, with lightness weighted less so shade and lighting matter less than hue.
 
-## Map + themes
+## Map and appearance
 - MapLibre Native provides the Map section and offline world-region download.
 - Photo entries store latitude/longitude when available from EXIF or the device's last known location.
 - The map displays a heatmap of stored photo locations.
 - The offline world map uses OpenFreeMap's Liberty style by default and downloads zoom 0-8. Actual storage varies by provider and zoom; the UI treats ~2 GB as the target budget rather than guaranteeing an exact size.
 - OpenStreetMap/OpenFreeMap attribution should remain visible in production.
-- Themes: Google, Apple, Frutiger Aero, Cyberpunk, Brutalist, Painting, Paper, Blueprint.
+- Light and dark, following the phone's setting, both built on the brand color `#CBAEFE`; see `Theme.kt`.

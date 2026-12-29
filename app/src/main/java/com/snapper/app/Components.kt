@@ -64,9 +64,11 @@ internal fun CameraButton(text: String, onClick: () -> Unit, modifier: Modifier 
 @Composable
 internal fun TargetSwatch(argb: Int, size: Dp, label: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // The neutral ring keeps a tinted card behind it from shifting how the target color looks.
         Box(
             Modifier.size(size).clip(CircleShape).background(Color(argb))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .border(4.dp, MaterialTheme.colorScheme.surface, CircleShape)
         )
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.labelLarge)

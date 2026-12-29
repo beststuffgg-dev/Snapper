@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -47,7 +46,6 @@ internal fun HomeScreen(task: DailyTask, entries: List<PhotoEntry>, onNavigate: 
                 IconButton(onClick = { onNavigate(Screen.FAVORITES) }) { Icon(Icons.Default.FavoriteBorder, "Favorites") }
                 IconButton(onClick = { onNavigate(Screen.MAP) }) { Icon(Icons.Default.Map, "Map") }
                 IconButton(onClick = { onNavigate(Screen.HISTORY) }) { Icon(Icons.Default.History, "Your photos") }
-                IconButton(onClick = { onNavigate(Screen.SETTINGS) }) { Icon(Icons.Default.Palette, "Themes") }
             })
         },
         // Pinned, so the day's main action stays reachable in landscape and at large text sizes.
