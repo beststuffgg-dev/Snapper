@@ -13,27 +13,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cameraswitch
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,16 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -159,86 +137,31 @@ internal fun CameraScreen(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
             }
 
             if (camera.granted) {
-                Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (stops.size > 1) {
-                        val active = stops.firstOrNull { it.cameraId == (otherId ?: mainId) }
-                        val current = zoom * (active?.let { it.factor / it.zoom } ?: 1f)
-                        ZoomBar(stops, current) { stop ->
-                            otherId = stop.cameraId.takeIf { it != mainId }
-                            zoom = stop.zoom
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp)) {
-                        FilledIconButton(
-                            onClick = {
-                                if (capturing) return@FilledIconButton
-                                capturing = true
-                                capturePhoto(
-                                    context = context,
-                                    imageCapture = imageCapture,
-                                    onSaved = { uri -> capturing = false; onCaptured(uri) },
-                                    onError = { msg -> capturing = false; error = msg }
-                                )
-                            },
-                            enabled = !capturing,
-                            shape = CircleShape,
-                            modifier = Modifier.align(Alignment.Center).size(76.dp)
-                        ) {
-                            if (capturing) {
-                                CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
-                            } else {
-                                Icon(Icons.Filled.PhotoCamera, "Take photo", Modifier.size(32.dp))
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                front = !front
-                                otherId = null
-                                zoom = 1f
-                                stops = emptyList()
-                            },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(),
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        ) {
-                            Icon(Icons.Filled.Cameraswitch, "Switch camera")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** One button per zoom stop. The one in use shows the live zoom, including in-between pinch values. */
-@Composable
-internal fun ZoomBar(stops: List<ZoomStop>, current: Float, onSelect: (ZoomStop) -> Unit) {
-    val inUse = stops.lastOrNull { it.factor <= current * 1.03f } ?: stops.first()
-    Row(
-        Modifier.padding(horizontal = 16.dp)
-            .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-            .horizontalScroll(rememberScrollState())
-            .padding(4.dp)
-    ) {
-        stops.forEach { stop ->
-            val selected = stop == inUse
-            val label = zoomLabel(if (selected) current else stop.factor)
-            Box(
-                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .selectable(selected, role = Role.RadioButton) { onSelect(stop) }
-                    .semantics { contentDescription = "Zoom $label" },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else Color.White,
-                    fontWeight = if (selected) FontWeight.Bold else null,
-                    style = MaterialTheme.typography.labelLarge
+                val active = stops.firstOrNull { it.cameraId == (otherId ?: mainId) }
+                CameraControls(
+                    stops = stops,
+                    current = zoom * (active?.let { it.factor / it.zoom } ?: 1f),
+                    capturing = capturing,
+                    onShutter = {
+                        capturing = true
+                        capturePhoto(
+                            context = context,
+                            imageCapture = imageCapture,
+                            onSaved = { uri -> capturing = false; onCaptured(uri) },
+                            onError = { msg -> capturing = false; error = msg }
+                        )
+                    },
+                    onSwitch = {
+                        front = !front
+                        otherId = null
+                        zoom = 1f
+                        stops = emptyList()
+                    },
+                    onZoom = { stop ->
+                        otherId = stop.cameraId.takeIf { it != mainId }
+                        zoom = stop.zoom
+                    },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

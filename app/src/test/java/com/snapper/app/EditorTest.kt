@@ -2,12 +2,19 @@ package com.snapper.app
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class EditorTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun doneScoresExportsAndReportsOnce() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -85,5 +92,44 @@ class EditorTest {
         )
         val saved = with(EditStateSaver) { SaverScope { true }.save(edit)!! }
         assertEquals(edit, EditStateSaver.restore(saved))
+    }
+
+    @Test fun leavingWithEditsAsksFirst() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = File(context.cacheDir, "back.jpg")
+        file.outputStream().use {
+            Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        var left = 0
+        var passedOn = 0
+        rule.setContent {
+            BackHandler { passedOn++ } // stands in for the activity's own handler
+            EditorScreen(Uri.fromFile(file), taskForToday(1), { left++ }) { _, _ -> }
+        }
+        rule.waitUntil(5000) { runCatching { rule.onNodeWithText("Done").assertIsEnabled() }.isSuccess }
+        val back = rule.onNodeWithContentDescription("Back")
+
+        back.performClick()
+        assertEquals("nothing to lose, so no question", 1, left)
+
+        rule.onNodeWithText("Vivid").performScrollTo().performClick()
+        rule.waitForIdle() // runOnUiThread does not wait for the click to take effect
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } // the system gesture
+        rule.onNodeWithText("Keep editing").performClick()
+        assertEquals("the editor must catch it first", 0, passedOn)
+        back.performClick()
+        rule.onNodeWithText("Keep editing").performClick()
+        assertEquals(1, left)
+        back.performClick()
+        rule.onNodeWithText("Discard").performClick()
+        assertEquals(2, left)
+    }
+
+    @Test fun slidersSayTheirValue() {
+        var edit = EditState(tone = Tone(brightness = 0.25f))
+        val source = EditSource(Bitmap.createBitmap(90, 120, Bitmap.Config.ARGB_8888))
+        rule.setContent { EditTools(EditTool.ADJUST, {}, edit, source, { edit = it(edit) }, Modifier) }
+        rule.onNodeWithContentDescription("Brightness")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "+25"))
     }
 }

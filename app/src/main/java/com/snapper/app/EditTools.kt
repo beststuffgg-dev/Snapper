@@ -17,12 +17,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Rotate90DegreesCw
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -43,9 +46,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
@@ -98,7 +104,7 @@ internal fun EditTools(
 
 @Composable
 private fun Filters(edit: EditState, thumbnails: Map<Look, Bitmap>, onChange: ((EditState) -> EditState) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(Look.entries) { look ->
             val selected = edit.look == look
             Column(
@@ -132,7 +138,9 @@ private fun Adjustments(edit: EditState, bitmap: Bitmap, onChange: ((EditState) 
     Adjustment("Contrast", edit.tone.contrast) { value -> tone { copy(contrast = value) } }
     Adjustment("Saturation", edit.tone.saturation) { value -> tone { copy(saturation = value) } }
     Adjustment("Warmth", edit.tone.warmth) { value -> tone { copy(warmth = value) } }
-    Adjustment("Vignette", edit.vignette, 0f..1f) { value -> onChange { it.copy(vignette = value) } }
+    Adjustment("Vignette", edit.vignette, 0f..1f, shown = "${(edit.vignette * 100).roundToInt()}") { value ->
+        onChange { it.copy(vignette = value) }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -143,14 +151,21 @@ private fun CropControls(edit: EditState, bitmap: Bitmap, onChange: ((EditState)
             Choice(shape.title, edit.crop == shape) { onChange { it.copy(crop = shape, panX = 0f, panY = 0f) } }
         }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
-        ToolButton("Rotate", Icons.Default.Rotate90DegreesCw) { onChange { it.turned() } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(
+            onClick = { onChange { it.turned() } },
+            label = { Text("Rotate") },
+            leadingIcon = { Icon(Icons.Default.Rotate90DegreesCw, null, Modifier.size(AssistChipDefaults.IconSize)) }
+        )
         Choice("Mirror", edit.mirrored) { onChange { it.copy(mirrored = !it.mirrored) } }
     }
-    Adjustment("Straighten", edit.straighten, -MAX_STRAIGHTEN..MAX_STRAIGHTEN) { value ->
-        onChange { it.copy(straighten = value) }
+    Adjustment(
+        "Straighten", edit.straighten, -MAX_STRAIGHTEN..MAX_STRAIGHTEN,
+        shown = "${signed(edit.straighten.roundToInt())}°"
+    ) { value -> onChange { it.copy(straighten = value) } }
+    Adjustment("Zoom", edit.zoom, 1f..MAX_EDIT_ZOOM, shown = zoomLabel(edit.zoom)) { value ->
+        onChange { it.copy(zoom = value) }
     }
-    Adjustment("Zoom", edit.zoom, 1f..MAX_EDIT_ZOOM) { value -> onChange { it.copy(zoom = value) } }
     // Sliders as well as dragging the photo, for anyone who can't drag it.
     val frame = framing(bitmap.width, bitmap.height, edit)
     if (frame.slackX >= 1) Adjustment("Left / right", edit.panX) { value -> onChange { it.copy(panX = value) } }
@@ -198,23 +213,48 @@ private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) =
         }
     )
 
+private fun signed(value: Int) = if (value > 0) "+$value" else "$value"
+
+/** A labeled slider with its value. The label moves above the slider when the text is large. */
 @Composable
 private fun Adjustment(
     name: String,
     value: Float,
     range: ClosedFloatingPointRange<Float> = -1f..1f,
+    shown: String = signed((value * 100).roundToInt()),
     onChange: (Float) -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        // The label column grows with the text size, so names aren't split across lines.
-        Text(name, Modifier.width(96.dp * LocalDensity.current.fontScale), style = MaterialTheme.typography.labelLarge)
-        // Sliders with a middle catch there, so "unchanged" is easy to get back to.
-        val catch = if (range.start < 0) (range.endInclusive - range.start) * 0.025f else 0f
+    // Sliders with a middle catch there, so "unchanged" is easy to get back to.
+    val catch = if (range.start < 0) (range.endInclusive - range.start) * 0.025f else 0f
+    val label: @Composable (Modifier) -> Unit = { Text(name, it, style = MaterialTheme.typography.labelLarge) }
+    val reading: @Composable (Modifier) -> Unit = {
+        // Read out by the slider itself.
+        Text(
+            shown, it.clearAndSetSemantics {}, textAlign = TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+        )
+    }
+    val slider: @Composable (Modifier) -> Unit = {
         Slider(
             value,
-            { onChange(if (abs(it) < catch) 0f else it) },
-            Modifier.weight(1f).semantics { contentDescription = name },
+            { new -> onChange(if (abs(new) < catch) 0f else new) },
+            it.semantics {
+                contentDescription = name
+                stateDescription = shown
+            },
             valueRange = range
         )
+    }
+    if (LocalDensity.current.fontScale > 1.3f) Column {
+        Row {
+            label(Modifier.weight(1f))
+            reading(Modifier)
+        }
+        slider(Modifier.fillMaxWidth())
+    } else Row(verticalAlignment = Alignment.CenterVertically) {
+        label(Modifier.width(96.dp))
+        slider(Modifier.weight(1f))
+        reading(Modifier.width(48.dp))
     }
 }
