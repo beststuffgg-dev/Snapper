@@ -3,26 +3,23 @@ package com.snapper.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -38,68 +35,66 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 @Composable
 internal fun HomeScreen(task: DailyTask, entries: List<PhotoEntry>, onNavigate: (Screen) -> Unit) {
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Snapper", fontWeight = FontWeight.SemiBold) }, actions = {
-            IconButton(onClick = { onNavigate(Screen.FAVORITES) }) { Icon(Icons.Default.FavoriteBorder, "Favorites") }
-            IconButton(onClick = { onNavigate(Screen.MAP) }) { Icon(Icons.Default.Map, "Map") }
-            IconButton(onClick = { onNavigate(Screen.HISTORY) }) { Icon(Icons.Default.History, "Past photos") }
-            IconButton(onClick = { onNavigate(Screen.SETTINGS) }) { Icon(Icons.Default.Settings, "Settings") }
-        })
-    }) { padding ->
-        Column(
-            Modifier.padding(padding).padding(horizontal = 18.dp).fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Spacer(Modifier.height(6.dp))
-            Text("Today", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            ChallengeCard(task, Modifier.fillMaxWidth().weight(1f)) { onNavigate(Screen.PICKER) }
-            Text("Recent", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (entries.isEmpty()) {
-                Text(
-                    "Your last two photos will appear here.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 24.dp)
-                )
-            } else {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)
-                ) { items(entries.take(2)) { RecentPhoto(it) } }
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("Snapper", fontWeight = FontWeight.SemiBold) }, actions = {
+                IconButton(onClick = { onNavigate(Screen.FAVORITES) }) { Icon(Icons.Default.FavoriteBorder, "Favorites") }
+                IconButton(onClick = { onNavigate(Screen.MAP) }) { Icon(Icons.Default.Map, "Map") }
+                IconButton(onClick = { onNavigate(Screen.HISTORY) }) { Icon(Icons.Default.History, "Your photos") }
+                IconButton(onClick = { onNavigate(Screen.SETTINGS) }) { Icon(Icons.Default.Palette, "Themes") }
+            })
+        },
+        // Pinned, so the day's main action stays reachable in landscape and at large text sizes.
+        bottomBar = {
+            CameraButton(
+                "Take today's photo", { onNavigate(Screen.PICKER) },
+                Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+    ) { padding ->
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            // At least 60% of the space, so the challenge still leads on tall screens; more if the text needs it.
+            val cardHeight = maxHeight * 0.6f
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                ChallengeCard(task, cardHeight)
+                Text("Recent", style = MaterialTheme.typography.titleMedium)
+                if (entries.isEmpty()) {
+                    Text("Your last two photos will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(entries.take(2)) { RecentPhoto(it) }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ChallengeCard(task: DailyTask, modifier: Modifier, onStart: () -> Unit) {
+private fun ChallengeCard(task: DailyTask, minHeight: Dp) {
     Card(
-        onClick = onStart,
-        modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        Column(Modifier.padding(28.dp).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Icon(Icons.Default.Today, null)
-                Text("DAILY CHALLENGE", style = MaterialTheme.typography.labelMedium)
-            }
-            Column {
-                Text(task.title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(task.subtitle, style = MaterialTheme.typography.bodyLarge)
-                if (task is DailyTask.ColorHunt) {
-                    TargetSwatch(task.argb, 48.dp, "Target color", Modifier.padding(top = 18.dp))
-                }
-            }
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                Icon(Icons.Default.CameraAlt, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Take today's photo")
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = minHeight).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
+            Text("Today's challenge", style = MaterialTheme.typography.labelLarge)
+            Text(task.title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Text(task.subtitle, style = MaterialTheme.typography.bodyLarge)
+            if (task is DailyTask.ColorHunt) {
+                TargetSwatch(task.argb, 64.dp, "Target color", Modifier.padding(top = 16.dp))
             }
         }
     }
@@ -107,14 +102,15 @@ private fun ChallengeCard(task: DailyTask, modifier: Modifier, onStart: () -> Un
 
 @Composable
 private fun RecentPhoto(entry: PhotoEntry) {
-    Box(Modifier.size(132.dp).clip(RoundedCornerShape(18.dp))) {
+    Box(Modifier.size(132.dp).clip(MaterialTheme.shapes.large)) {
         AsyncImage(entry.uri, entry.task, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(45.dp).background(Color.Black.copy(alpha = 0.45f)))
+        // The scrim belongs to the text, so it grows with it; 60% keeps white readable on a white photo.
         Text(
             "${entry.score}/100",
             color = Color.White,
-            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.6f)).padding(8.dp)
         )
     }
 }

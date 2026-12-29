@@ -17,7 +17,7 @@ class NavigationTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     @Test fun systemBackReturnsHomeInsteadOfClosingTheApp() {
-        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.onNodeWithContentDescription("Themes").performClick()
         rule.onNodeWithText("Themes").assertIsDisplayed()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithText("Take today's photo").assertIsDisplayed()

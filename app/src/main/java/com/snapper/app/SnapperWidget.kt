@@ -9,6 +9,8 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
@@ -42,12 +44,13 @@ class SnapperWidget : GlanceAppWidget() {
             val photo = remember(uri) { uri?.let { loadBitmap(context, Uri.parse(it), 480) } }
             Column(
                 modifier = GlanceModifier.fillMaxSize()
-                    .background(ColorProvider(Color.White)).padding(16.dp),
+                    .background(ColorProvider(Color.White)).padding(16.dp)
+                    .clickable(actionStartActivity<MainActivity>()),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 Text(
-                    "SNAPPER",
-                    style = TextStyle(fontWeight = FontWeight.Bold, color = ColorProvider(Color(0xFF3F51B5)))
+                    "Snapper",
+                    style = TextStyle(fontWeight = FontWeight.Bold, color = ColorProvider(SnapperTheme.GOOGLE.primary))
                 )
                 Spacer(GlanceModifier.height(6.dp))
                 if (photo != null) {
@@ -57,7 +60,7 @@ class SnapperWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.fillMaxWidth().height(100.dp)
                     )
                     Spacer(GlanceModifier.height(6.dp))
-                    Text("✓ $task", style = TextStyle(fontWeight = FontWeight.Bold))
+                    Text("Done: $task", style = TextStyle(fontWeight = FontWeight.Bold))
                     Text("Score ${prefs.getInt("score", 0)}/100")
                 } else {
                     Text("Today's challenge", style = TextStyle(fontWeight = FontWeight.Bold))

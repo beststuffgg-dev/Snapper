@@ -23,11 +23,11 @@ internal enum class SnapperTheme(
     val preview: Color = primary,
     val dark: Boolean = false
 ) {
-    GOOGLE("Google", "Clean, bright and Material-inspired", Color(0xFF1A73E8), Color(0xFF7C4DFF), Color(0xFFF8F9FA)),
-    APPLE("Apple", "Soft, minimal and airy", Color(0xFF007AFF), Color(0xFF5856D6), Color(0xFFF2F2F7)),
+    GOOGLE("Google", "Clean, bright and Material-inspired", Color(0xFF185ABC), Color(0xFF185ABC), Color(0xFFF8F9FA)),
+    APPLE("Apple", "Soft, minimal and airy", Color(0xFF0055B3), Color(0xFF0055B3), Color(0xFFF2F2F7)),
     FRUTIGER_AERO(
         "Frutiger Aero", "Glossy sky, water and fresh-tech feeling",
-        Color(0xFF0087C8), Color(0xFF4CC9F0), Color(0xFFEAF8FF), tertiary = Color(0xFF67D35B), preview = Color(0xFF4CC9F0)
+        Color(0xFF00628F), Color(0xFF4CC9F0), Color(0xFFEAF8FF), tertiary = Color(0xFF67D35B), preview = Color(0xFF4CC9F0)
     ),
     CYBERPUNK(
         "Cyberpunk", "Dark neon interface", Color(0xFFFF2BD6), Color(0xFF00E5FF), Color(0xFF10121C),
@@ -38,7 +38,7 @@ internal enum class SnapperTheme(
         background = Color(0xFFF4F4F0)
     ),
     PAINTING(
-        "Painting", "Warm artistic palette", Color(0xFF8E4B3A), Color(0xFF5B6E5D), Color(0xFFF2E8D8),
+        "Painting", "Warm artistic palette", Color(0xFF854534), Color(0xFF5B6E5D), Color(0xFFF2E8D8),
         tertiary = Color(0xFFC59B62)
     ),
     PAPER(
@@ -46,7 +46,7 @@ internal enum class SnapperTheme(
         preview = Color(0xFFF7F1E3)
     ),
     BLUEPRINT(
-        "Blueprint", "Technical blue drafting style", Color(0xFF7DD3FC), Color(0xFF38BDF8), Color(0xFF084A78),
+        "Blueprint", "Technical blue drafting style", Color(0xFF93DBFD), Color(0xFF38BDF8), Color(0xFF084A78),
         background = Color(0xFF073B63), preview = Color(0xFF073B63), dark = true
     );
 

@@ -10,15 +10,11 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
@@ -109,17 +105,14 @@ internal fun CameraScreen(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
                     it,
                     color = Color.White,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                        .background(Color.Black.copy(alpha = 0.7f), MaterialTheme.shapes.medium).padding(16.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
 
             if (camera.granted) {
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 36.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp)) {
                     FilledIconButton(
                         onClick = {
                             if (capturing) return@FilledIconButton
@@ -133,7 +126,7 @@ internal fun CameraScreen(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
                         },
                         enabled = !capturing,
                         shape = CircleShape,
-                        modifier = Modifier.size(76.dp)
+                        modifier = Modifier.align(Alignment.Center).size(76.dp)
                     ) {
                         if (capturing) {
                             CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
@@ -141,13 +134,13 @@ internal fun CameraScreen(onBack: () -> Unit, onCaptured: (Uri) -> Unit) {
                             Icon(Icons.Filled.PhotoCamera, "Take photo", Modifier.size(32.dp))
                         }
                     }
-                    Spacer(Modifier.width(24.dp))
                     IconButton(
                         onClick = {
                             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
                                 CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                         },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors()
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(),
+                        modifier = Modifier.align(Alignment.CenterEnd)
                     ) {
                         Icon(Icons.Filled.Cameraswitch, "Switch camera")
                     }

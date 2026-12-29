@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,15 @@ internal fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable 
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
         actions = { actions() }
     )
+
+/** The full-width "go take a photo" action. */
+@Composable
+internal fun CameraButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    Button(onClick, modifier.fillMaxWidth()) {
+        Icon(Icons.Default.CameraAlt, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(text)
+    }
 
 @Composable
 internal fun TargetSwatch(argb: Int, size: Dp, label: String, modifier: Modifier = Modifier) {

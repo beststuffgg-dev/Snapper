@@ -5,7 +5,7 @@ A Material 3 Android photography habit app. Snapper gives one daily photo challe
 ## Included
 
 - 61 daily challenges: 40 object classes + 21 everyday colors.
-- Color scoring using on-device HSV pixel analysis.
+- Color scoring using on-device CIELAB color distance.
 - Bundled on-device object model: MobileNet v1 (ImageNet, quantized TFLite) mapped to the 40 Snapper classes, with a Google ML Kit image-labeling model as a parallel scorer. The higher confidence of the two is used.
 - Today-only gallery selection (asks for photo access).
 - In-app live camera (CameraX): full-screen preview, capture, and front/back lens switch.

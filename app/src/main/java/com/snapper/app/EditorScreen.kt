@@ -8,20 +8,27 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -59,7 +66,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.min
 
 /** Edits a photo; Done scores the original, exports the edit and hands both to [onDone]. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EditorScreen(uri: Uri, task: DailyTask, onBack: () -> Unit, onDone: suspend (Uri, Int) -> Unit) {
     val context = LocalContext.current
@@ -113,8 +119,8 @@ internal fun EditorScreen(uri: Uri, task: DailyTask, onBack: () -> Unit, onDone:
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().weight(1f).padding(12.dp), contentAlignment = Alignment.Center) {
+        val photo: @Composable (Modifier) -> Unit = { modifier ->
+            Box(modifier.padding(12.dp), contentAlignment = Alignment.Center) {
                 val bitmap = preview
                 when {
                     bitmap != null -> EditPreview(bitmap, edit, drawingBlur && !saving) { from, to ->
@@ -124,43 +130,74 @@ internal fun EditorScreen(uri: Uri, task: DailyTask, onBack: () -> Unit, onDone:
                     else -> CircularProgressIndicator()
                 }
             }
-            Text(
-                "Adjust",
-                Modifier.padding(horizontal = 18.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            // Wraps rather than scrolls, so no tool hides off the edge.
-            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Look.entries.forEach { look -> Chip(look.title, edit.look == look) { edit = edit.copy(look = look) } }
-                Chip("Square crop", edit.cropSquare) { edit = edit.copy(cropSquare = !edit.cropSquare) }
-                Chip("Blur lines", drawingBlur) { drawingBlur = !drawingBlur }
-                if (edit.blurLines.isNotEmpty()) {
-                    AssistChip(onClick = { edit = edit.copy(blurLines = emptyList()) }, label = { Text("Clear blur") })
-                }
-            }
-            Text(
-                if (drawingBlur) "Drag across the photo to blur areas. Marked areas are blurred when saved."
-                else "Turn on Blur lines to blur parts of the photo.",
-                Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
         }
+        val tools: @Composable (Modifier) -> Unit = { modifier ->
+            EditTools(
+                edit, drawingBlur,
+                onEdit = { edit = it },
+                onToggleBlur = { drawingBlur = !drawingBlur },
+                modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)
+            )
+        }
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            // Wider than tall: tools go beside the photo. Otherwise below it, using at most half the height.
+            if (maxWidth > maxHeight) Row {
+                photo(Modifier.weight(1f).fillMaxHeight())
+                tools(Modifier.weight(1f))
+            } else Column {
+                photo(Modifier.weight(1f).fillMaxWidth())
+                tools(Modifier.fillMaxWidth().heightIn(max = this@BoxWithConstraints.maxHeight / 2))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditTools(
+    edit: EditState,
+    drawingBlur: Boolean,
+    onEdit: (EditState) -> Unit,
+    onToggleBlur: () -> Unit,
+    modifier: Modifier
+) {
+    Column(modifier.padding(horizontal = 16.dp)) {
+        Text("Adjust", style = MaterialTheme.typography.titleMedium)
+        // Wraps rather than scrolls sideways, so no tool hides off the edge.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Look.entries.forEach { look -> Chip(look.title, edit.look == look) { onEdit(edit.copy(look = look)) } }
+            Chip("Square crop", edit.cropSquare) { onEdit(edit.copy(cropSquare = !edit.cropSquare)) }
+            Chip("Blur lines", drawingBlur, onToggleBlur)
+            if (edit.blurLines.isNotEmpty()) {
+                AssistChip(onClick = { onEdit(edit.copy(blurLines = emptyList())) }, label = { Text("Clear blur") })
+            }
+        }
+        Text(
+            if (drawingBlur) "Drag across the photo to blur areas. Marked areas are blurred when saved."
+            else "Turn on Blur lines to blur parts of the photo.",
+            Modifier.padding(vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
 private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) =
-    FilterChip(selected, onClick, label = { Text(text) }, shape = RoundedCornerShape(14.dp))
+    FilterChip(
+        selected, onClick, label = { Text(text) },
+        // The tick means selection doesn't rest on color alone.
+        leadingIcon = if (!selected) null else {
+            { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+        }
+    )
 
 /** The photo exactly as framed for export. Blur lines are converted to whole-photo fractions. */
 @Composable
 private fun EditPreview(bitmap: Bitmap, edit: EditState, drawing: Boolean, onLine: (Offset, Offset) -> Unit) {
     val region = visibleRegion(bitmap.width, bitmap.height, edit.cropSquare)
     val aspect = if (edit.cropSquare) 1f else bitmap.width / bitmap.height.toFloat()
-    Box(Modifier.aspectRatio(aspect).clip(RoundedCornerShape(22.dp))) {
+    Box(Modifier.aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
         Image(
             bitmap.asImageBitmap(),
             "Photo being edited",
