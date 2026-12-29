@@ -1,6 +1,6 @@
 # Snapper
 
-A Material 3 Android photography habit app. Snapper gives one daily photo challenge, lets the user choose a photo taken today or take one, scores the original/cropped image before editing, and stores the edited final image.
+A Material 3 Android photography habit app. Snapper gives one daily photo challenge, lets the user choose a photo taken today or take one, scores the photo as taken, explains the score, and stores the edited final image.
 
 ## Included
 
@@ -8,9 +8,9 @@ A Material 3 Android photography habit app. Snapper gives one daily photo challe
 - Color scoring using on-device CIELAB color distance.
 - Bundled on-device object model: MobileNet v1 (ImageNet, quantized TFLite) mapped to the 40 Snapper classes, with a Google ML Kit image-labeling model as a parallel scorer. The higher confidence of the two is used.
 - Today-only gallery selection (asks for photo access).
-- In-app live camera (CameraX): full-screen preview, capture, and front/back lens switch.
-- Material 3 editor with monochrome/vivid/soft controls, square crop and precise blur-line UI.
-- History and scores.
+- In-app live camera (CameraX): full-screen preview, a zoom button for each lens the phone exposes plus 2x of each, pinch to zoom, and front/back switch.
+- Photo editor: nine filters; brightness, contrast, saturation, warmth, vignette and auto enhance; crop shapes, rotate, mirror, straighten, zoom and pan; blur brush.
+- A score breakdown for every photo, with a tip, and history of past scores.
 - Glance home-screen widget: today's challenge, or the completed final photo + score.
 - `tools/train_snapper_model.py` for training/exporting a custom 40-class Snapper model.
 
@@ -48,12 +48,21 @@ Open the project in Android Studio and run the `app` configuration, or build fro
 
 Because the app bundles MapLibre Native, TensorFlow Lite, ML Kit and CameraX, the debug build is split per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) to keep each APK near/under the 100 MB single-file limit. The generated APKs land in `app/build/outputs/apk/debug/`.
 
-A prebuilt `arm64-v8a` debug APK (installable on most physical devices, ~99 MB) is committed at `dist/snapper-arm64-v8a-debug.apk`. It is the primary artifact; the `x86_64` emulator split is slightly over 100 MB, so it is not committed — build it locally if you need it.
+The APK committed at `dist/snapper-arm64-v8a-debug.apk` is an older build and does not have the current features. Build from source for those.
 
-### Color challenges
-Targets are a curated list of colors you can actually find (tomato red, denim blue, sand beige, ...), each with a hint
-about where to look; see `REAL_COLORS` in `DailyTask.kt`. A photo scores by how much of the frame is close to the target
-in CIELAB space, with lightness weighted less so shade and lighting matter less than hue.
+## Scoring
+
+Every photo is scored out of 100 on the unedited original, in named parts that each say why.
+
+| Color challenge | Points | Object challenge | Points |
+|---|---|---|---|
+| Color coverage: share of the frame near the target | 60 | Found it: how sure the recognizer is | 70 |
+| Shade match: how true that color is | 30 | Focus | 15 |
+| In the middle: coverage of the center | 10 | Lighting | 15 |
+
+Focus and lighting count in full only once the recognizer is at least 35% sure. Shade counts in full once a quarter of the frame matches. See `Scoring.kt`.
+
+Color targets are a curated list of colors you can actually find (tomato red, denim blue, sand beige, ...), each with a hint about where to look; see `REAL_COLORS` in `DailyTask.kt`. Matching is done in CIELAB space, with lightness weighted less so shade and lighting matter less than hue.
 
 ## Map and appearance
 - MapLibre Native provides the Map section and offline world-region download.
