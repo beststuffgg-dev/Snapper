@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.abs
 import kotlin.math.cos
@@ -85,6 +86,40 @@ internal data class EditState(
     val straighten: Float = 0f,
     /** Brush strokes to blur, as fractions (0..1) of the unedited photo. */
     val blur: List<List<Offset>> = emptyList()
+)
+
+/** Keeps the edit through rotation and other activity restarts. */
+internal val EditStateSaver = listSaver<EditState, Any>(
+    save = { edit ->
+        with(edit) {
+            val numbers = floatArrayOf(
+                tone.brightness, tone.contrast, tone.saturation, tone.warmth,
+                vignette, zoom, panX, panY, straighten
+            )
+            listOf(look, crop, quarterTurns, mirrored, numbers) + blur.map { stroke ->
+                FloatArray(stroke.size * 2) { if (it % 2 == 0) stroke[it / 2].x else stroke[it / 2].y }
+            }
+        }
+    },
+    restore = { saved ->
+        val n = saved[4] as FloatArray
+        EditState(
+            look = saved[0] as Look,
+            tone = Tone(n[0], n[1], n[2], n[3]),
+            vignette = n[4],
+            crop = saved[1] as CropShape,
+            zoom = n[5],
+            panX = n[6],
+            panY = n[7],
+            quarterTurns = saved[2] as Int,
+            mirrored = saved[3] as Boolean,
+            straighten = n[8],
+            blur = saved.drop(5).map { stroke ->
+                val xy = stroke as FloatArray
+                List(xy.size / 2) { Offset(xy[it * 2], xy[it * 2 + 1]) }
+            }
+        )
+    }
 )
 
 /** Blur brush width as a fraction of the photo's shorter side. */

@@ -60,10 +60,12 @@ private fun SnapperApp() {
     }
     val task = remember(today) { taskForToday(today.toEpochDay()) }
 
-    // The score page is reached from several places, so it remembers which one to go back to.
+    // The score page is reached from several places, so it remembers which one to go back to. It has
+    // its own photo: changing selectedUri would reload the editor while it is still fading out.
+    var scoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var scoreOpenedFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
     val showScore = { uri: Uri ->
-        selectedUri = uri
+        scoreUri = uri
         scoreOpenedFrom = if (screen == Screen.EDITOR) Screen.HOME else screen
         screen = Screen.RESULT
     }
@@ -100,7 +102,7 @@ private fun SnapperApp() {
                             showScore(finalUri)
                         }
                     }
-                    Screen.RESULT -> entries.firstOrNull { it.uri == selectedUri }?.let { ResultScreen(it, back) }
+                    Screen.RESULT -> entries.firstOrNull { it.uri == scoreUri }?.let { ResultScreen(it, back) }
                     Screen.HISTORY -> HistoryScreen(entries, back, toggleFavorite, showScore)
                     Screen.FAVORITES ->
                         FavoritesScreen(entries.filter { it.favorite }, back, toggleFavorite, showScore)

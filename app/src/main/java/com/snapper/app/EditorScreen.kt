@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,8 +63,8 @@ internal fun EditorScreen(uri: Uri, task: DailyTask, onBack: () -> Unit, onDone:
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var edit by remember { mutableStateOf(EditState()) }
-    var tool by remember { mutableStateOf(EditTool.FILTERS) }
+    var edit by rememberSaveable(stateSaver = EditStateSaver) { mutableStateOf(EditState()) }
+    var tool by rememberSaveable { mutableStateOf(EditTool.FILTERS) }
     var comparing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var source by remember(uri) { mutableStateOf<EditSource?>(null) }
