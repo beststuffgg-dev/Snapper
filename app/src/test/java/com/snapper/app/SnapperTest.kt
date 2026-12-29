@@ -1,7 +1,9 @@
 package com.snapper.app
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.exifinterface.media.ExifInterface
@@ -44,18 +46,66 @@ class SnapperTest {
 
     private fun solid(argb: Int) = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(argb) }
 
+    private val tomato = REAL_COLORS.first { it.name == "tomato red" }.argb
+
+    private fun total(bitmap: Bitmap, argb: Int) = scoreColor(bitmap, argb, "it").total
+
+    private fun darker(argb: Int, percent: Int) =
+        Color.rgb(Color.red(argb) * percent / 100, Color.green(argb) * percent / 100, Color.blue(argb) * percent / 100)
+
     @Test fun colorScoreRewardsTheColorAndRejectsOthers() {
-        REAL_COLORS.forEach { assertEquals(it.name, 100, scoreColor(solid(it.argb), it.argb)) }
-        val tomato = REAL_COLORS.first { it.name == "tomato red" }.argb
+        REAL_COLORS.forEach { assertEquals(it.name, 100, total(solid(it.argb), it.argb)) }
         val charcoal = REAL_COLORS.first { it.name == "charcoal" }.argb
-        assertTrue(scoreColor(solid(Color.GRAY), tomato) < 10)
-        assertTrue(scoreColor(solid(Color.WHITE), charcoal) < 10)
-        val shaded = Color.rgb(Color.red(tomato) * 85 / 100, Color.green(tomato) * 85 / 100, Color.blue(tomato) * 85 / 100)
-        assertTrue(scoreColor(solid(shaded), tomato) > 70)
+        assertEquals(0, total(solid(Color.GRAY), tomato))
+        assertEquals(0, total(solid(Color.WHITE), charcoal))
+        assertTrue(total(solid(darker(tomato, 85)), tomato) > 70)
+    }
+
+    @Test fun colorBreakdownSaysWhatLostThePoints() {
+        val half = solid(Color.GRAY)
+        Canvas(half).drawRect(0f, 0f, 16f, 32f, Paint().apply { color = tomato })
+        val score = scoreColor(half, tomato, "tomato red")
+        val (coverage, shade, middle) = score.parts
+        assertEquals(38, coverage.points) // 50% of the 80% needed, out of 60
+        assertEquals("50% of the photo is tomato red. 80% or more earns full points.", coverage.reason)
+        assertEquals(30, shade.points)
+        assertEquals(6, middle.points)
+        assertEquals("Move closer so tomato red fills more of the frame.", score.tip)
+        assertEquals("Yours is darker than tomato red.", scoreColor(solid(darker(tomato, 62)), tomato, "tomato red").parts[1].reason)
+    }
+
+    /** Blocks of two grays: hard edges everywhere. */
+    private fun blocks(dark: Int, light: Int) = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).apply {
+        for (x in 0 until 256) for (y in 0 until 256) {
+            val v = if ((x / 16 + y / 16) % 2 == 0) dark else light
+            setPixel(x, y, Color.rgb(v, v, v))
+        }
+    }
+
+    @Test fun objectScoreNeedsTheObjectThenJudgesFocusAndLight() {
+        val sharp = blocks(60, 190)
+        assertEquals(100, scoreObject(sharp, 90, "a cup").total)
+        assertEquals(0, scoreObject(sharp, 0, "a cup").total)
+
+        val smeared = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(sharp, 32, 32, true), 256, 256, true)
+        val soft = scoreObject(smeared, 90, "a cup")
+        assertEquals("Blurry.", soft.parts[1].reason)
+        assertEquals(0, soft.parts[1].points)
+        assertEquals("Hold still, and step back if the camera can't focus that close.", soft.tip)
+
+        val dim = scoreObject(blocks(5, 30), 90, "a cup").parts[2]
+        assertEquals("Too dark in places to show detail.", dim.reason)
+        assertEquals(0, dim.points)
+
+        val unsure = scoreObject(sharp, 14, "a cup")
+        assertEquals(listOf(14, 6, 6), unsure.parts.map { it.points })
     }
 
     @Test fun historyKeepsOrderAndLocation() {
-        val entries = (1..5).map { PhotoEntry(Uri.parse("content://p/$it"), "t|$it", it, "2026-01-01", 1.5, null, it == 2) }
+        val entries = (1..5).map {
+            val parts = listOf(ScorePart("Focus", it, 15, "Sharp | \"crisp\"."))
+            PhotoEntry(Uri.parse("content://p/$it"), "t|$it", it, "2026-01-01", 1.5, null, it == 2, parts, "tip $it")
+        }
         saveHistory(context, entries)
         assertEquals(entries, loadHistory(context))
     }

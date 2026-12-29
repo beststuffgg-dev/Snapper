@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 }
 
 internal enum class Screen {
-    HOME, PICKER, CAMERA, EDITOR, HISTORY, FAVORITES, MAP;
+    HOME, PICKER, CAMERA, EDITOR, RESULT, HISTORY, FAVORITES, MAP;
 
     /** Where Back goes. */
     val parent: Screen get() = if (this == CAMERA || this == EDITOR) PICKER else HOME
@@ -60,7 +60,14 @@ private fun SnapperApp() {
     }
     val task = remember(today) { taskForToday(today.toEpochDay()) }
 
-    val back = { screen = screen.parent }
+    // The score page is reached from several places, so it remembers which one to go back to.
+    var scoreOpenedFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
+    val showScore = { uri: Uri ->
+        selectedUri = uri
+        scoreOpenedFrom = if (screen == Screen.EDITOR) Screen.HOME else screen
+        screen = Screen.RESULT
+    }
+    val back = { screen = if (screen == Screen.RESULT) scoreOpenedFrom else screen.parent }
     val edit = { uri: Uri ->
         selectedUri = uri
         screen = Screen.EDITOR
@@ -76,22 +83,27 @@ private fun SnapperApp() {
         Surface(Modifier.fillMaxSize()) {
             AnimatedContent(screen, label = "screen") { current ->
                 when (current) {
-                    Screen.HOME -> HomeScreen(task, entries, onNavigate = { screen = it })
+                    Screen.HOME -> HomeScreen(task, entries, onOpen = showScore, onNavigate = { screen = it })
                     Screen.PICKER -> PickerScreen(task, back, onPicked = edit, onOpenCamera = { screen = Screen.CAMERA })
                     Screen.CAMERA -> CameraScreen(back, onCaptured = edit)
                     Screen.EDITOR -> selectedUri?.let { source ->
                         EditorScreen(source, task, back) { finalUri, score ->
                             val location = photoLocation(context, source) ?: currentLocation(context)
-                            val entry = PhotoEntry(finalUri, task.title, score, todayKey(), location?.first, location?.second)
+                            val entry = PhotoEntry(
+                                finalUri, task.title, score.total, todayKey(), location?.first, location?.second,
+                                parts = score.parts, tip = score.tip
+                            )
                             entries = listOf(entry) + entries
                             saveHistory(context, entries)
-                            saveWidgetState(context, task, finalUri, score)
+                            saveWidgetState(context, task, finalUri, score.total)
                             runCatching { SnapperWidget().updateAll(context) }
-                            screen = Screen.HOME
+                            showScore(finalUri)
                         }
                     }
-                    Screen.HISTORY -> HistoryScreen(entries, back, toggleFavorite)
-                    Screen.FAVORITES -> FavoritesScreen(entries.filter { it.favorite }, back, toggleFavorite)
+                    Screen.RESULT -> entries.firstOrNull { it.uri == selectedUri }?.let { ResultScreen(it, back) }
+                    Screen.HISTORY -> HistoryScreen(entries, back, toggleFavorite, showScore)
+                    Screen.FAVORITES ->
+                        FavoritesScreen(entries.filter { it.favorite }, back, toggleFavorite, showScore)
                     Screen.MAP -> MapScreen(entries, back)
                 }
             }

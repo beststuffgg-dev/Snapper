@@ -67,7 +67,7 @@ import kotlin.math.min
 
 /** Edits a photo; Done scores the original, exports the edit and hands both to [onDone]. */
 @Composable
-internal fun EditorScreen(uri: Uri, task: DailyTask, onBack: () -> Unit, onDone: suspend (Uri, Int) -> Unit) {
+internal fun EditorScreen(uri: Uri, task: DailyTask, onBack: () -> Unit, onDone: suspend (Uri, Score) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }

@@ -7,8 +7,14 @@ internal sealed interface DailyTask {
     val title: String
     val subtitle: String
 
-    data class ColorHunt(override val title: String, override val subtitle: String, val argb: Int) : DailyTask
-    data class ObjectHunt(override val title: String, override val subtitle: String, val label: String) : DailyTask
+    data class ColorHunt(
+        override val title: String, override val subtitle: String, val argb: Int, val colorName: String
+    ) : DailyTask
+
+    /** [thing] is the label as you'd say it: "a cup", "sunglasses". */
+    data class ObjectHunt(
+        override val title: String, override val subtitle: String, val label: String, val thing: String
+    ) : DailyTask
 }
 
 /** The 40 object classes, matching assets/snapper_labels.txt. */
@@ -57,12 +63,16 @@ internal fun todayKey(): String = LocalDate.now().toString()
 internal fun taskForToday(day: Long = LocalDate.now().toEpochDay()): DailyTask {
     if (day % 2L != 0L) {
         val color = REAL_COLORS[((day / 2L) % REAL_COLORS.size).toInt()]
-        return DailyTask.ColorHunt("Capture ${color.name}", "Fill the frame with it. Try ${color.examples}.", color.argb)
+        return DailyTask.ColorHunt(
+            "Capture ${color.name}", "Fill the frame with it. Try ${color.examples}.", color.argb, color.name
+        )
     }
     val label = SNAPPER_OBJECT_LABELS[((day / 2L) % SNAPPER_OBJECT_LABELS.size).toInt()]
     val plural = label in PLURAL_LABELS
     val article = if (label.first() in "aeiou") "an " else "a "
     val phrase = if (plural) label else article + label
     val pronoun = if (plural) "them" else "it"
-    return DailyTask.ObjectHunt("Find $phrase", "Photograph $phrase and frame $pronoun as the clear subject.", label)
+    return DailyTask.ObjectHunt(
+        "Find $phrase", "Photograph $phrase and frame $pronoun as the clear subject.", label, phrase
+    )
 }

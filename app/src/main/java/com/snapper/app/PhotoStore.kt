@@ -20,7 +20,10 @@ internal data class PhotoEntry(
     val date: String,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    /** Empty for photos scored before breakdowns existed. */
+    val parts: List<ScorePart> = emptyList(),
+    val tip: String = ""
 )
 
 private fun prefs(context: Context) = context.getSharedPreferences("snapper", Context.MODE_PRIVATE)
@@ -39,7 +42,9 @@ internal fun loadHistory(context: Context): List<PhotoEntry> {
                 item.getString("date"),
                 if (item.has("lat")) item.getDouble("lat") else null,
                 if (item.has("lon")) item.getDouble("lon") else null,
-                item.optBoolean("favorite")
+                item.optBoolean("favorite"),
+                item.optJSONArray("parts")?.let(::readParts).orEmpty(),
+                item.optString("tip")
             )
         }
     }.getOrDefault(emptyList())
@@ -57,9 +62,20 @@ internal fun saveHistory(context: Context, entries: List<PhotoEntry>) {
                 .putOpt("lat", entry.latitude)
                 .putOpt("lon", entry.longitude)
                 .put("favorite", entry.favorite)
+                .put("parts", writeParts(entry.parts))
+                .put("tip", entry.tip)
         )
     }
     prefs(context).edit().putString("history", array.toString()).remove("entries").apply()
+}
+
+private fun writeParts(parts: List<ScorePart>) = JSONArray().apply {
+    parts.forEach { put(JSONArray().put(it.name).put(it.points).put(it.max).put(it.reason)) }
+}
+
+private fun readParts(array: JSONArray) = (0 until array.length()).map { index ->
+    val part = array.getJSONArray(index)
+    ScorePart(part.getString(0), part.getInt(1), part.getInt(2), part.getString(3))
 }
 
 /** Earlier builds stored an unordered string set; keep those photos on upgrade. */

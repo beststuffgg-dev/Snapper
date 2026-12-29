@@ -36,7 +36,7 @@ class EditorTest {
         shadowOf(context.contentResolver)
             .registerOutputStream(Uri.parse("content://media/external/images/media/1"), exported)
 
-        val results = mutableListOf<Int>()
+        val results = mutableListOf<Score>()
         rule.setContent { EditorScreen(Uri.fromFile(file), task, {}) { _, score -> results.add(score) } }
         rule.waitUntil(5000) { runCatching { rule.onNodeWithText("Done").assertIsEnabled() }.isSuccess }
         rule.onNodeWithText("Done").performClick()
@@ -44,7 +44,7 @@ class EditorTest {
         rule.waitUntil(5000) { results.isNotEmpty() }
 
         assertEquals(1, results.size)
-        assertTrue("score was ${results[0]}", results[0] >= 95)
+        assertTrue("score was ${results[0]}", results[0].total >= 95)
         assertTrue(exported.size() > 0)
     }
 }

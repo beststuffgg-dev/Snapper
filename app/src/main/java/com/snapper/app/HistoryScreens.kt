@@ -41,9 +41,11 @@ private fun displayDate(key: String): String =
         .getOrDefault(key)
 
 @Composable
-internal fun HistoryScreen(entries: List<PhotoEntry>, onBack: () -> Unit, onToggleFavorite: (Uri) -> Unit) {
+internal fun HistoryScreen(
+    entries: List<PhotoEntry>, onBack: () -> Unit, onToggleFavorite: (Uri) -> Unit, onOpen: (Uri) -> Unit
+) {
     PhotoList("Your photos", "No photos yet. Finish today's challenge and it shows up here.", entries, onBack) { entry ->
-        Card(shape = MaterialTheme.shapes.large) {
+        Card(onClick = { onOpen(entry.uri) }, shape = MaterialTheme.shapes.large) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
                     entry.uri, entry.task,
@@ -62,9 +64,11 @@ internal fun HistoryScreen(entries: List<PhotoEntry>, onBack: () -> Unit, onTogg
 }
 
 @Composable
-internal fun FavoritesScreen(entries: List<PhotoEntry>, onBack: () -> Unit, onToggleFavorite: (Uri) -> Unit) {
+internal fun FavoritesScreen(
+    entries: List<PhotoEntry>, onBack: () -> Unit, onToggleFavorite: (Uri) -> Unit, onOpen: (Uri) -> Unit
+) {
     PhotoList("Favorites", "No favorites yet. Tap the heart next to a photo in Your photos.", entries, onBack) { entry ->
-        Card(shape = MaterialTheme.shapes.large) {
+        Card(onClick = { onOpen(entry.uri) }, shape = MaterialTheme.shapes.large) {
             Column {
                 AsyncImage(entry.uri, entry.task, Modifier.fillMaxWidth().aspectRatio(1.2f), contentScale = ContentScale.Crop)
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

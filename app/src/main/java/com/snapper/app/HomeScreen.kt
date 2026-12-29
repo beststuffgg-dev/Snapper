@@ -1,6 +1,8 @@
 package com.snapper.app
 
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +41,12 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 @Composable
-internal fun HomeScreen(task: DailyTask, entries: List<PhotoEntry>, onNavigate: (Screen) -> Unit) {
+internal fun HomeScreen(
+    task: DailyTask,
+    entries: List<PhotoEntry>,
+    onOpen: (Uri) -> Unit = {},
+    onNavigate: (Screen) -> Unit
+) {
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Snapper", fontWeight = FontWeight.SemiBold) }, actions = {
@@ -69,7 +76,7 @@ internal fun HomeScreen(task: DailyTask, entries: List<PhotoEntry>, onNavigate: 
                     Text("Your last two photos will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(entries.take(2)) { RecentPhoto(it) }
+                        items(entries.take(2)) { RecentPhoto(it) { onOpen(it.uri) } }
                     }
                 }
             }
@@ -99,8 +106,8 @@ private fun ChallengeCard(task: DailyTask, minHeight: Dp) {
 }
 
 @Composable
-private fun RecentPhoto(entry: PhotoEntry) {
-    Box(Modifier.size(132.dp).clip(MaterialTheme.shapes.large)) {
+private fun RecentPhoto(entry: PhotoEntry, onClick: () -> Unit) {
+    Box(Modifier.size(132.dp).clip(MaterialTheme.shapes.large).clickable(onClickLabel = "See score", onClick = onClick)) {
         AsyncImage(entry.uri, entry.task, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         // The scrim belongs to the text, so it grows with it; 60% keeps white readable on a white photo.
         Text(
