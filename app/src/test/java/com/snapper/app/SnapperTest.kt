@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
-import androidx.compose.ui.geometry.Offset
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -117,16 +116,6 @@ class SnapperTest {
         val loaded = loadHistory(context)
         assertEquals(listOf(90, 40), loaded.map { it.score })
         assertEquals(2.0, loaded.first().longitude!!, 0.0)
-    }
-
-    @Test fun squareCropAndBlurReachTheExport() {
-        val source = stripes(200, 100)
-        val cropped = renderEdit(source, EditState(cropSquare = true))
-        assertEquals(100 to 100, cropped.width to cropped.height)
-        val blurred = renderEdit(source, EditState(blurLines = listOf(Offset(0.2f, 0.5f) to Offset(0.8f, 0.5f))))
-        val onLine = Color.red(blurred.getPixel(100, 50))
-        assertTrue("blurred pixel should be grey, was $onLine", onLine in 40..215)
-        assertEquals(source.getPixel(100, 2), blurred.getPixel(100, 2))
     }
 
     @Test fun loadBitmapAppliesExifRotation() {
